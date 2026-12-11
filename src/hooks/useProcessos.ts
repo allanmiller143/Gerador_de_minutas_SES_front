@@ -1,12 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchProcessos, uploadProcessoPDF, analisarProcessoIA, reprocessarFalhasIA } from "@/lib/api";
 import { useDrafts } from "@/context/DraftsContext";
-import { getEffectiveList } from "@/data/mock";
 import { ProcessoSEI } from "@/types/sei";
 import { getProcessosPollingInterval } from "@/lib/processStatus";
 
 export const useProcessos = () => {
-  const { drafts, priorities } = useDrafts();
+  const { drafts } = useDrafts();
 
   const query = useQuery({
     queryKey: ["processos"],
@@ -18,10 +17,18 @@ export const useProcessos = () => {
     },
   });
 
-  // Mescla os rascunhos locais e prioridades em tempo de execução
-  const effectiveData = query.data
-    ? (getEffectiveList(query.data as any, drafts, priorities) as unknown as ProcessoSEI[])
-    : undefined;
+  const effectiveData = query.data?.map((processo) => {
+    const draft = drafts[processo.id];
+    if (!draft) return processo;
+    return {
+      ...processo,
+      status: draft.status,
+      analista: draft.ownerName,
+      dataRevisao: draft.status === "Concluído"
+        ? new Date(draft.updatedAt).toLocaleDateString("pt-BR")
+        : processo.dataRevisao,
+    };
+  });
 
   return {
     ...query,

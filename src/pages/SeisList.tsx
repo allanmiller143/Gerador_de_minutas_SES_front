@@ -108,8 +108,8 @@ const SeisList = () => {
     try {
       await analisarMutation.mutateAsync({ id, apenasMinuta: false });
       toast.success("Processo reenfileirado para análise com IA.");
-    } catch (err: any) {
-      toast.error(err?.message || "Erro ao reenfileirar processo para análise.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Erro ao reenfileirar processo para análise.");
     }
   };
 
@@ -117,8 +117,8 @@ const SeisList = () => {
     try {
       const res = await reprocessarFalhasMutation.mutateAsync();
       toast.success(res.message || "Processos com falha reenfileirados com sucesso.");
-    } catch (err: any) {
-      toast.error(err?.message || "Erro ao reenfileirar processos com falha.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Erro ao reenfileirar processos com falha.");
     }
   };
 
@@ -268,7 +268,13 @@ const SeisList = () => {
                     </td>
                     <td className="px-5 py-3">{s.assunto}</td>
                     <td className="px-5 py-3 text-muted-foreground whitespace-nowrap">{s.dataRecebimento}</td>
-                    <td className="px-5 py-3 whitespace-nowrap"><PriorityBadge value={s.prioridade} /></td>
+                    <td className="px-5 py-3">
+                      <PriorityBadge
+                        value={s.prioridade}
+                        idade={s.idade}
+                        reasons={s.prioridade_automatica_motivos}
+                      />
+                    </td>
                     <td className="px-5 py-3 whitespace-nowrap font-medium">
                       {s.dias_restantes !== null && s.dias_restantes !== undefined ? (
                         <div className="flex items-center gap-1.5">

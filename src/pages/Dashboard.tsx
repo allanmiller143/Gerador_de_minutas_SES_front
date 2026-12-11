@@ -341,7 +341,13 @@ const Dashboard = () => {
                       )}
                     </div>
                   </td>
-                  <td className="px-5 py-3"><PriorityBadge value={s.prioridade} /></td>
+                  <td className="px-5 py-3">
+                    <PriorityBadge
+                      value={s.prioridade}
+                      idade={s.idade}
+                      reasons={s.prioridade_automatica_motivos}
+                    />
+                  </td>
                   <td className="px-5 py-3 whitespace-nowrap">
                     <ComplexityBadge value={s.complexidade} justificativa={s.complexidade_justificativa} />
                   </td>
@@ -464,7 +470,13 @@ const Dashboard = () => {
                   </td>
                   <td className="px-5 py-3"><AssuntoCell texto={s.assunto} /></td>
                   <td className="px-5 py-3">{s.analista ?? "—"}</td>
-                  <td className="px-5 py-3"><PriorityBadge value={s.prioridade} /></td>
+                  <td className="px-5 py-3">
+                    <PriorityBadge
+                      value={s.prioridade}
+                      idade={s.idade}
+                      reasons={s.prioridade_automatica_motivos}
+                    />
+                  </td>
                   <td className="px-5 py-3 whitespace-nowrap">
                     <ComplexityBadge value={s.complexidade} justificativa={s.complexidade_justificativa} />
                   </td>
