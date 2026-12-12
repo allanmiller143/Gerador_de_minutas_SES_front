@@ -55,7 +55,22 @@ const Minutador = () => {
     return getDraft(sei.id) || getDraft(Number(sei.id));
   }, [sei, getDraft]);
 
-  const [minuta, setMinuta] = useState("");
+  const [editorState, setEditorState] = useState<{
+    id: string;
+    minuta: string;
+    inicial: string;
+    base: string | null;
+  } | null>(null);
+  const [pedidoIncerto, setPedidoIncerto] = useState<{ id: string; minuta: string; base: string | null } | null>(null);
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const [activeTab, setActiveTab] = useState("resumo");
+  const [isChatBusy, setIsChatBusy] = useState(false);
+  const minuta = editorState?.id === id ? editorState.minuta : "";
+  const setMinuta = (texto: string) => {
+    if (isChatBusy) return;
+    setPedidoIncerto(null);
+    setEditorState((atual) => atual ? { ...atual, minuta: texto } : atual);
+  };
   const editorRef = useRef<RichTextEditorRef>(null);
 
   const { mutateAsync: analisarProcesso, isPending: isAnalyzing } = useAnalisarProcesso();
@@ -126,14 +141,32 @@ const Minutador = () => {
   };
 
   useEffect(() => {
-    if (!sei) return;
-    setMinuta(existingDraft?.minuta ?? sei?.minuta ?? resumoData?.minuta ?? data?.minuta ?? "");
-  }, [data?.minuta, existingDraft?.minuta, resumoData?.minuta, sei, sei?.minuta]);
+    if (!sei || isEditorFocused) return;
+    const textoServidor = sei.minuta ?? resumoData?.minuta ?? data?.minuta ?? "";
+    const baseServidor = sei.minuta ?? null;
+    const reconciliarChat = pedidoIncerto?.id === String(sei.id)
+      && pedidoIncerto.minuta === editorState?.minuta
+      && pedidoIncerto.base !== baseServidor;
+    const texto = reconciliarChat ? textoServidor : existingDraft?.minuta ?? textoServidor;
+    if (reconciliarChat) {
+      if (existingDraft) saveDraft({ ...existingDraft, minuta: textoServidor, foiAlterado: true });
+      setPedidoIncerto(null);
+    }
+    setEditorState((atual) => {
+      if (atual?.id === String(sei.id)) {
+        if (atual.base !== baseServidor && texto !== textoServidor && !reconciliarChat) return atual;
+        if (atual.minuta !== atual.inicial && atual.minuta !== texto && !reconciliarChat) return atual;
+        if (atual.minuta === texto && atual.inicial === texto && atual.base === baseServidor) return atual;
+      }
+      return { id: String(sei.id), minuta: texto, inicial: texto, base: baseServidor };
+    });
+  }, [data?.minuta, resumoData?.minuta, sei?.id, sei?.minuta, existingDraft?.minuta, editorState?.minuta, isEditorFocused, pedidoIncerto]);
 
   const isAdmin = user?.role === "administrador";
   const isLockedByOther = !!existingDraft && !!user && existingDraft.ownerEmail !== user.email && !isAdmin;
   const isFinalized = existingDraft?.status === "Concluído";
   const readOnly = isLockedByOther || isFinalized || isProcessingStatus(sei?.status_processamento);
+  const hasMinutaConflict = editorState?.id === id && editorState.base !== (sei?.minuta ?? null);
 
   const etapaAtual = isResumoLoading ? 1 : isFinalized ? 3 : 2;
 
@@ -174,7 +207,7 @@ const Minutador = () => {
 
   const [isSendingSEI, setIsSendingSEI] = useState(false);
   const handleFinalizeAndSendSEI = async () => {
-    if (!user || !sei) return;
+    if (!user || !sei || isChatBusy) return;
     if (isLockedByOther) {
       toast.error("Esta análise pertence a outro usuário.");
       return;
@@ -255,8 +288,24 @@ const Minutador = () => {
 
   const normalizar = (txt: string) => (txt || "").replace(/\r/g, "").trim();
 
+  const handleChatMinutaAtualizada = (texto: string, desfeita = false) => {
+    setPedidoIncerto(null);
+    setEditorState({ id: String(sei.id), minuta: texto, inicial: texto, base: texto });
+    setActiveTab("minuta");
+    if (user) {
+      saveDraft({
+        seiId: sei.id, minuta: texto,
+        ownerEmail: effectiveOwnerEmail, ownerName: effectiveOwnerName, foiAlterado: true,
+      });
+    }
+    queryClient.setQueryData<typeof data>(domainDataQueryKeys.seiDetail(id), (cached) => cached ? {
+      ...cached, sei: { ...cached.sei, minuta: texto, isEditadoLocalmente: true },
+    } : cached);
+    toast.success(desfeita ? "Edição desfeita. A minuta anterior foi restaurada e salva." : "Minuta atualizada e salva com as alterações solicitadas.");
+  };
+
   const handleSaveDraft = async () => {
-    if (!user) return;
+    if (!user || isChatBusy) return;
     if (isLockedByOther) { toast.error("Esta análise pertence a outro usuário."); return; }
     const mudouOTexto = normalizar(minuta) !== normalizar(minutaOriginal);
     saveDraft({
@@ -280,7 +329,7 @@ const Minutador = () => {
   };
 
   const handleFinalize = async () => {
-    if (!user) return;
+    if (!user || isChatBusy) return;
     if (isLockedByOther) { toast.error("Esta análise pertence a outro usuário."); return; }
     const mudouOTexto = normalizar(minuta) !== normalizar(minutaOriginal);
     saveDraft({
@@ -377,7 +426,17 @@ const Minutador = () => {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-card border border-border rounded-xl shadow-card p-6">
+        <section className="lg:col-span-2 min-w-0 bg-card border border-border rounded-xl shadow-card p-6">
+          {hasMinutaConflict && (
+            <div role="alert" className="mb-4 space-y-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              <p>A minuta mudou no servidor. Seu texto foi mantido no editor. Copie os ajustes que deseja preservar antes de carregar a versão salva.</p>
+              <Button variant="outline" size="sm" onClick={() => {
+                setPedidoIncerto(null);
+                const texto = sei.minuta ?? data.minuta ?? "";
+                setEditorState({ id: String(sei.id), minuta: texto, inicial: texto, base: sei.minuta ?? null });
+              }}>Carregar versão salva</Button>
+            </div>
+          )}
           {isLockedByOther && (
             <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-4 py-3 text-sm flex items-center gap-2">
               <Lock className="h-4 w-4" />
@@ -397,7 +456,14 @@ const Minutador = () => {
             </div>
           )}
 
-          <Tabs defaultValue="resumo" className="space-y-4">
+          {isChatBusy && (
+            <div role="status" aria-live="polite" className="mb-4 flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              O assistente está processando seu pedido. Se você pediu uma edição, a minuta será atualizada aqui ao concluir.
+            </div>
+          )}
+
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="resumo">Resumo técnico</TabsTrigger>
               <TabsTrigger value="minuta" disabled={isResumoLoading} className={isResumoLoading ? "opacity-50 cursor-not-allowed" : ""}>
@@ -412,7 +478,7 @@ const Minutador = () => {
                     <h2 className="font-semibold">Resumo técnico preliminar</h2>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button size="sm" variant="outline" onClick={handleGenerateResumo} disabled={generateResumo.isPending || isResumoLoading}>
+                      <Button size="sm" variant="outline" onClick={handleGenerateResumo} disabled={generateResumo.isPending || isResumoLoading || isChatBusy}>
                         {generateResumo.isPending || isResumoLoading ? (
                           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                         ) : (
@@ -559,7 +625,7 @@ const Minutador = () => {
                           {version.is_active ? " · ativa" : ""}
                         </span>
                         {!version.is_active && (
-                          <Button size="sm" variant="ghost" onClick={() => handleRestoreResumo(version.id)} disabled={restoreResumo.isPending}>
+                          <Button size="sm" variant="ghost" onClick={() => handleRestoreResumo(version.id)} disabled={restoreResumo.isPending || isChatBusy}>
                             Restaurar
                           </Button>
                         )}
@@ -581,7 +647,7 @@ const Minutador = () => {
               </div>
               ) : (
                 <>
-                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-4">
+                  <div className="flex flex-col gap-4 mb-4">
                     <div>
                       <h2 className="font-semibold">
                         {isFinalized ? "Minuta finalizada" : readOnly ? "Minuta (somente leitura)" : "Minuta – pronta para edição"}
@@ -593,27 +659,27 @@ const Minutador = () => {
                       )}
                     </div>
                     {!readOnly && (
-                      <div className="flex flex-wrap gap-2 items-center">
+                      <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 [&>button]:shrink-0">
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={handleAnalisarIA}
-                          disabled={isAnalyzing}
+                          disabled={isAnalyzing || isChatBusy}
                           className="border-primary/40 text-primary hover:bg-primary/5 hover:text-primary transition-all"
                         >
                           <Sparkles className={cn("h-4 w-4 mr-2 text-primary", isAnalyzing && "animate-spin")} />
                           Analisar com Gemini IA
                         </Button>
-                        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={isAnalyzing}>
+                        <Button variant="outline" size="sm" onClick={handleSaveDraft} disabled={isAnalyzing || isChatBusy}>
                           <Save className="h-4 w-4 mr-2" /> Salvar rascunho
                         </Button>
-                        <Button size="sm" onClick={handleFinalize} disabled={isAnalyzing}>
+                        <Button size="sm" onClick={handleFinalize} disabled={isAnalyzing || isChatBusy}>
                           <CheckCircle2 className="h-4 w-4 mr-2" /> Finalizar análise
                         </Button>
                         <Button
                           size="sm"
                           onClick={handleFinalizeAndSendSEI}
-                          disabled={isAnalyzing || isSendingSEI || readOnly}
+                          disabled={isAnalyzing || isSendingSEI || readOnly || isChatBusy}
                         >
                           {isSendingSEI ? (
                             <>
@@ -647,7 +713,8 @@ const Minutador = () => {
                     ref={editorRef}
                     value={minuta}
                     onChange={setMinuta}
-                    readOnly={readOnly || isAnalyzing}
+                    onFocusChange={setIsEditorFocused}
+                    readOnly={readOnly || isAnalyzing || isChatBusy}
                     minHeight="420px"
                     placeholder="Digite ou edite a minuta aqui..."
                   />
@@ -657,7 +724,20 @@ const Minutador = () => {
           </Tabs>
         </section>
         <div className="space-y-6">
-          <ChatProcessoPanel processoId={sei.id} />
+          <ChatProcessoPanel
+            key={sei.id}
+            processoId={sei.id}
+            minuta={minuta}
+            minutaBase={sei.minuta ?? null}
+            permitirEdicao={!readOnly && sei.status !== "Concluído" && !isResumoLoading && !hasMinutaConflict}
+            disabled={isAnalyzing || isSendingSEI || updateProcesso.isPending || generateResumo.isPending || restoreResumo.isPending || isResumoLoading}
+            onMinutaAtualizada={handleChatMinutaAtualizada}
+            onBusyChange={setIsChatBusy}
+            onRequestSettled={(incerto) => {
+              setPedidoIncerto(incerto ? { id: String(sei.id), ...incerto } : null);
+              queryClient.invalidateQueries({ queryKey: domainDataQueryKeys.seiDetail(id) });
+            }}
+          />
           <div className="bg-card border border-border rounded-xl shadow-card p-5">
             <div className="flex items-center gap-2 mb-3">
               <Bot className="h-4 w-4 text-primary" />
