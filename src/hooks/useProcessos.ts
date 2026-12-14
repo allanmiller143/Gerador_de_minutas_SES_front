@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchProcessos, uploadProcessoPDF, analisarProcessoIA, reprocessarFalhasIA } from "@/lib/api";
+import { fetchProcessos, uploadProcessoPDF, analisarProcessoIA, reprocessarFalhasIA, api } from "@/lib/api";
 import { useDrafts } from "@/context/DraftsContext";
 import { getEffectiveList } from "@/data/mock";
 import { ProcessoSEI } from "@/types/sei";
@@ -18,10 +19,20 @@ export const useProcessos = () => {
     },
   });
 
-  // Mescla os rascunhos locais e prioridades em tempo de execução
-  const effectiveData = query.data
-    ? (getEffectiveList(query.data as any, drafts, priorities) as unknown as ProcessoSEI[])
-    : undefined;
+  const effectiveData = useMemo(() => {
+    if (!query.data) return undefined;
+
+    const backendList = query.data as ProcessoSEI[];
+    const merged = getEffectiveList(backendList as any, drafts, priorities) as unknown as ProcessoSEI[];
+    const analistaById = new Map(
+      backendList.map((p) => [String(p.id), p.analista ?? null])
+    );
+
+    return merged.map((item) => ({
+      ...item,
+      analista: analistaById.get(String(item.id)) ?? null,
+    }));
+  }, [query.data, drafts, priorities]);
 
   return {
     ...query,
@@ -37,6 +48,7 @@ export const useUploadProcesso = () => {
       uploadProcessoPDF(file, numero, assunto, prioridade),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["processos"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
     },
   });
 };
@@ -64,3 +76,19 @@ export const useReprocessarFalhas = () => {
     },
   });
 };
+
+export function useAtribuirProcesso() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, analista }: { id: number; analista: string | null }) =>
+      api<{ message: string; processo: any }>(`/processos/${id}/atribuir`, {
+        method: "PATCH",
+        body: { analista },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["processos"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
+    },
+  });
+}

@@ -10,7 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Loader2, ChevronLeft, ChevronRight, FileText, Filter, Table, Pencil, RotateCcw, Clock } from "lucide-react";
-import { useProcessos, useAnalisarProcesso, useReprocessarFalhas } from "@/hooks/useProcessos";
+import { useProcessos, useAnalisarProcesso, useReprocessarFalhas, useAtribuirProcesso } from "@/hooks/useProcessos";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
 import { useRemetentes } from "@/hooks/useRemetentes";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isProcessingStatus, isFailedStatus, isPendingStatus, isProcessoReadyForView } from "@/lib/processStatus";
@@ -132,6 +135,37 @@ const SeisList = () => {
     });
   };
 
+  const { user } = useAuth();
+  const isAdmin = user?.role === "administrador";
+
+  const { data: usersData } = useQuery({
+    queryKey: ["users-list"],
+    queryFn: () =>
+      api<{ users: { id: number; username: string; email: string; roles: string[] }[] }>("/users/"),
+    enabled: isAdmin,
+  });
+
+  const atribuirMutation = useAtribuirProcesso();
+
+  const handleAtribuir = async (processoId: number, novoAnalista: string) => {
+    try {
+      const analistaPayload = novoAnalista === "__none__" ? null : novoAnalista;
+      await atribuirMutation.mutateAsync({ id: processoId, analista: analistaPayload });
+      toast.success(
+        analistaPayload
+          ? `Processo atribuído para ${analistaPayload}.`
+          : "Atribuição removida."
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Erro ao atribuir processo.");
+    }
+  };
+
+  const analistasDisponiveis = useMemo(
+    () => (usersData?.users ?? []).filter((u) => !u.roles.includes("admin")),
+    [usersData]
+  );
+
   const filtered = useMemo(() => {
   if (!processos) return [];
 
@@ -232,56 +266,103 @@ const SeisList = () => {
         <div className="overflow-x-auto">
           <table data-tour="seis-table" className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground bg-secondary/50">
-                <SortableHeader field="numero" currentSort={sortConfig} onSort={handleSort} className="whitespace-nowrap">SEI</SortableHeader>
-                <SortableHeader field="assunto" currentSort={sortConfig} onSort={handleSort}>Assunto</SortableHeader>
-                <SortableHeader field="dataRecebimento" currentSort={sortConfig} onSort={handleSort} className="whitespace-nowrap">Recebimento</SortableHeader>
-                <SortableHeader field="prioridade" currentSort={sortConfig} onSort={handleSort} className="whitespace-nowrap">Prioridade</SortableHeader>
-                <SortableHeader field="dias_restantes" currentSort={sortConfig} onSort={handleSort} className="whitespace-nowrap">Prazo</SortableHeader>
-                <SortableHeader field="status" currentSort={sortConfig} onSort={handleSort} className="whitespace-nowrap">Status</SortableHeader>
-                <SortableHeader field="complexidade" currentSort={sortConfig} onSort={handleSort} className="whitespace-nowrap">Complexidade</SortableHeader>
-                <th className="px-5 py-3 font-medium text-right whitespace-nowrap">Ações</th>
+              <tr className="text-center text-xs uppercase tracking-wide text-muted-foreground bg-secondary/50">
+                <SortableHeader field="numero" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">SEI</SortableHeader>
+                <SortableHeader field="assunto" currentSort={sortConfig} onSort={handleSort} className="px-3 min-w-[260px] text-center">Assunto</SortableHeader>
+                <SortableHeader field="analista" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">Responsável</SortableHeader>
+                <SortableHeader field="dataRecebimento" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">Recebimento</SortableHeader>
+                <SortableHeader field="prioridade" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">Prioridade</SortableHeader>
+                <SortableHeader field="dias_restantes" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">Prazo</SortableHeader>
+                <SortableHeader field="status" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">Status</SortableHeader>
+                <SortableHeader field="complexidade" currentSort={sortConfig} onSort={handleSort} className="px-3 whitespace-nowrap text-center">Complexidade</SortableHeader>
+                <th className="px-3 py-3 font-medium text-center whitespace-nowrap">Ações</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i} className="border-t border-border">
-                    <td className="px-5 py-4"><Skeleton className="h-4 w-28" /></td>
-                    <td className="px-5 py-4"><Skeleton className="h-4 w-48" /></td>
-                    <td className="px-5 py-4"><Skeleton className="h-4 w-20" /></td>
-                    <td className="px-5 py-4"><Skeleton className="h-5 w-16 rounded-full" /></td>
-                    <td className="px-5 py-4"><Skeleton className="h-4 w-16" /></td>
-                    <td className="px-5 py-4"><Skeleton className="h-5 w-20 rounded-full" /></td>
-                    <td className="px-5 py-4"><Skeleton className="h-5 w-16 rounded-full" /></td>
-                    <td className="px-5 py-4 text-right"><Skeleton className="h-8 w-24 ml-auto rounded-md" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-4 w-28 mx-auto" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-4 w-56" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-8 w-28 mx-auto rounded-md" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-4 w-20 mx-auto" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-5 w-16 mx-auto rounded-full" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-4 w-16 mx-auto" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-5 w-20 mx-auto rounded-full" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-5 w-16 mx-auto rounded-full" /></td>
+                    <td className="px-3 py-4"><Skeleton className="h-8 w-24 mx-auto rounded-md" /></td>
                   </tr>
                 ))
               ) : (
                 paginatedProcessos.map((s, index) => (
                   <tr key={s.id} className="border-t border-border hover:bg-secondary/40">
-                    <td className="px-5 py-3 font-mono text-xs whitespace-nowrap">
-                      <div className="flex items-center gap-2">
+                    {/* 1. SEI */}
+                    <td className="px-3 py-3 font-mono text-xs whitespace-nowrap text-center">
+                      <div className="flex items-center justify-center gap-2">
                         <span>{s.numero}</span>
                         <RemetenteBadge numero={s.numero} remetentes={remetentes} />
                       </div>
                     </td>
-                    <td className="px-5 py-3">{s.assunto}</td>
-                    <td className="px-5 py-3 text-muted-foreground whitespace-nowrap">{s.dataRecebimento}</td>
-                    <td className="px-5 py-3 whitespace-nowrap"><PriorityBadge value={s.prioridade} /></td>
-                    <td className="px-5 py-3 whitespace-nowrap font-medium">
+
+                    {/* 2. Assunto (largo + máximo de 2 linhas com tooltip completo) */}
+                    <td className="px-3 py-3 min-w-[260px] max-w-[380px] text-left">
+                      <p className="line-clamp-2 text-sm leading-snug" title={s.assunto}>
+                        {s.assunto}
+                      </p>
+                    </td>
+
+                    {/* 3. Responsável */}
+                    <td className="px-3 py-3 whitespace-nowrap text-center">
+                      {isAdmin ? (
+                        <div className="flex justify-center">
+                            <Select
+                              value={s.analista ?? "__none__"}
+                              onValueChange={(val) => handleAtribuir(Number(s.id), val)}
+                              disabled={atribuirMutation.isPending}
+                            >
+                            <SelectTrigger className="h-8 w-36 text-xs">
+                              <SelectValue placeholder="Não atribuído" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">Não atribuído</SelectItem>
+                              {analistasDisponiveis.map((u) => (
+                                <SelectItem key={u.id} value={u.username}>
+                                  {u.username}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {s.analista || "Não atribuído"}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* 4. Recebimento */}
+                    <td className="px-3 py-3 text-muted-foreground whitespace-nowrap text-center">
+                      {s.dataRecebimento}
+                    </td>
+
+                    {/* 5. Prioridade */}
+                    <td className="px-3 py-3 whitespace-nowrap text-center">
+                      <PriorityBadge value={s.prioridade} />
+                    </td>
+
+                    {/* 6. Prazo */}
+                    <td className="px-3 py-3 whitespace-nowrap font-medium text-center">
                       {s.dias_restantes !== null && s.dias_restantes !== undefined ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center justify-center gap-1.5">
                           <span className={s.dias_restantes < 0 ? "text-red-500" : s.dias_restantes === 0 ? "text-orange-500" : "text-muted-foreground"}>
                             {s.dias_restantes < 0 ? "Vencido" : s.dias_restantes === 0 ? "Vence hoje" : `${s.dias_restantes} dias`}
                           </span>
-                          
                           {verificarProrrogacao(s.dataRecebimento, s.data_vencimento) && s.dias_restantes >= 0 && s.dias_restantes <= 3 && (
-                            <span 
+                            <span
                               title="Processo com pouco tempo de resposta, recomendado pedir prorrogação."
                               className="cursor-help text-base leading-none"
                             >
-                              ⚠️️
+                              ⚠
                             </span>
                           )}
                         </div>
@@ -289,15 +370,21 @@ const SeisList = () => {
                         <span className="text-muted-foreground/50">Sem prazo</span>
                       )}
                     </td>
-                    <td className="px-5 py-3 whitespace-nowrap">
+
+                    {/* 7. Status */}
+                    <td className="px-3 py-3 whitespace-nowrap text-center">
                       <StatusBadge value={s.status} statusProcessamento={s.status_processamento} />
                     </td>
-                    <td className="px-5 py-3 whitespace-nowrap">
+
+                    {/* 8. Complexidade */}
+                    <td className="px-3 py-3 whitespace-nowrap text-center">
                       <ComplexityBadge value={s.complexidade} justificativa={s.complexidade_justificativa} />
                     </td>
+
+                    {/* 9. Ações */}
                     <td
                       data-tour={index === 0 ? "action-sei" : undefined}
-                      className="px-5 py-3 text-right space-x-2 whitespace-nowrap"
+                      className="px-3 py-3 text-center space-x-1.5 whitespace-nowrap"
                     >
                       {isProcessoReadyForView(s) ? (
                         <Button asChild size="sm" variant="ghost">
@@ -341,7 +428,7 @@ const SeisList = () => {
                 ))
               )}
               {!isLoading && paginatedProcessos.length === 0 && (
-                <tr><td colSpan={8} className="px-5 py-10 text-center text-muted-foreground">Nenhum SEI encontrado.</td></tr>
+                <tr><td colSpan={9} className="px-5 py-10 text-center text-muted-foreground">Nenhum SEI encontrado.</td></tr>
               )}
             </tbody>
           </table>

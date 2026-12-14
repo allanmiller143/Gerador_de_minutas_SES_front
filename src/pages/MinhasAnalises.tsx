@@ -82,13 +82,23 @@ const MinhasAnalises = () => {
 
   const minhas = useMemo(() => {
     if (!processos) return [];
-    const list = processos.filter(
-      (s) =>
-        meusIds.includes(s.id) &&
-        (!numeroFilter.trim() || s.numero.toLowerCase().includes(numeroFilter.trim().toLowerCase()))
-    );
+
+    const list = processos.filter((s) => {
+      const atribuidoAMim =
+        s.analista !== undefined
+          ? (Boolean(user?.name) && s.analista === user?.name) ||
+            (Boolean(user?.email) && s.analista === user?.email)
+          : meusIds.includes(s.id);
+
+      const matchNumero =
+        !numeroFilter.trim() ||
+        s.numero.toLowerCase().includes(numeroFilter.trim().toLowerCase());
+
+      return atribuidoAMim && matchNumero;
+    });
+
     return sortProcessos(list, sortConfig.field, sortConfig.direction, remetentes);
-  }, [processos, meusIds, numeroFilter, sortConfig, remetentes]);
+  }, [processos, meusIds, user, numeroFilter, sortConfig, remetentes]);
 
   const paginatedMinhas = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
