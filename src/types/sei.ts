@@ -59,4 +59,6 @@ export interface DashboardMetrics {
   falhasAnalise?: number;         //Quantidade de processos que falharam na IA
   processosComPrazo?: number;     //Processos na fila que possuem prazo
   processosVencidos?: number;     //Processos que já estouraram o prazo
+  rename_ultima_atualizacao?: string | null;
+  rename_ultima_atualizacao_iso?: string | null;
 }

@@ -144,6 +144,10 @@ export const fetchMetrics = async (processos: ProcessoSEI[]): Promise<DashboardM
     processosVencidos: processos.filter((p) => p.is_vencido).length,
   };
 };
+//Busca a data/hora da última atualização da RENAME do backend
+export const fetchDashboardMetricsFromAPI = async (): Promise<Partial<DashboardMetrics>> => {
+  return await api<Partial<DashboardMetrics>>("/processos/dashboard/metrics");
+};
 
 // Faz o upload de um novo processo (PDF + dados do formulário)
 export const uploadProcessoPDF = async (file: File, numero: string, assunto: string, prioridade: string): Promise<ProcessoSEI> => {
