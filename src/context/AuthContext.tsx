@@ -6,6 +6,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  sei_username?: string | null;
 }
 
 interface AuthContextValue {
@@ -13,6 +14,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  updateSeiUsername: (seiUsername: string | null) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -42,6 +44,7 @@ interface ProtectedResponse {
   roles: string[];
   email?: string;
   name?: string;
+  sei_username?: string | null;
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -60,6 +63,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         name: data.name || data.logged_in_as,
         email: data.email || "",
         role: mapBackendRole(data.roles),
+        sei_username: data.sei_username ?? null,
       };
       setUser(u);
       persistUser(u);
@@ -117,8 +121,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     persistUser(null);
   };
 
+  const updateSeiUsername = useCallback((seiUsername: string | null) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, sei_username: seiUsername };
+      persistUser(updated);
+      return updated;
+    });
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateSeiUsername }}>
       {children}
     </AuthContext.Provider>
   );

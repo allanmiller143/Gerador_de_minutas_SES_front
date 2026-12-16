@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { getProcessosPollingInterval, isProcessoReadyForView } from "@/lib/processStatus";
 import { ProcessoBloqueadoView } from "@/components/shared/ProcessoBloqueadoView";

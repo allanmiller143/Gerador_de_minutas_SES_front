@@ -6,7 +6,11 @@ import { SortableHeader, sortProcessos, SortConfig } from "@/components/shared/S
 import { TablePagination } from "@/components/shared/TablePagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pencil, Eye, Lock, Search, FileText, Table } from "lucide-react";
+import { Pencil, Eye, Lock, Search, FileText, Table, UserCheck, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { api, ApiError } from "@/lib/api";
+import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { useDrafts } from "@/context/DraftsContext";
 import { useProcessos } from "@/hooks/useProcessos";
@@ -107,6 +111,39 @@ const MinhasAnalises = () => {
 
   const totalPages = Math.ceil(minhas.length / itemsPerPage);
 
+  const { updateSeiUsername } = useAuth();
+  const [seiModalOpen, setSeiModalOpen] = useState(false);
+  const [seiInput, setSeiInput] = useState("");
+  const [savingSei, setSavingSei] = useState(false);
+
+  const openSeiModal = () => {
+    setSeiInput(user?.sei_username || "");
+    setSeiModalOpen(true);
+  };
+
+  const handleSaveSeiUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSei(true);
+    try {
+      const normalized = seiInput.trim().toLowerCase() || null;
+      const res = await api<{ msg: string; sei_username: string | null }>("/auth/profile", {
+        method: "PATCH",
+        body: { sei_username: normalized },
+      });
+      updateSeiUsername(res.sei_username ?? normalized);
+      toast.success(
+        res.sei_username
+          ? `Usuário SEI vinculado: ${res.sei_username}`
+          : "Vínculo de usuário SEI removido."
+      );
+      setSeiModalOpen(false);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao salvar usuário do SEI");
+    } finally {
+      setSavingSei(false);
+    }
+  };
+
   if (isLoading) {
     return <AppLayout title="Minhas Análises" subtitle="Carregando dados do backend..." />;
   }
@@ -128,6 +165,16 @@ const MinhasAnalises = () => {
               onChange={(e) => setNumeroFilter(e.target.value)}
             />
           </div>
+           <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openSeiModal}
+              className="gap-2 shrink-0"
+            >
+              <UserCheck className="h-4 w-4" />
+              {user?.sei_username ? `SEI: ${user.sei_username}` : "Vincular usuário SEI"}
+            </Button>
         </div>
         <table data-tour="analises-table" className="w-full text-sm">
           <thead>
@@ -257,6 +304,40 @@ const MinhasAnalises = () => {
         tutorialTitle="Tutorial - Minhas Análises"
         buttonLabel="Guia da Página"
       />
+
+      <Dialog open={seiModalOpen} onOpenChange={setSeiModalOpen}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>Usuário no SEI</DialogTitle>
+            <DialogDescription>
+              Informe seu identificador de usuário no SEI para que os processos atribuídos a você no SEI sejam direcionados automaticamente para sua fila.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveSeiUsername} className="space-y-4 mt-2">
+            <div className="space-y-2">
+              <Label htmlFor="my-sei-username">Usuário do SEI</Label>
+              <Input
+                id="my-sei-username"
+                placeholder="ex: nome.sobrenome"
+                value={seiInput}
+                onChange={(e) => setSeiInput(e.target.value)}
+              />
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" onClick={() => setSeiModalOpen(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={savingSei}>
+                {savingSei && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
     </AppLayout>
   );
 };
