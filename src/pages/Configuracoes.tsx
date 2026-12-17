@@ -14,6 +14,7 @@ interface BackendUser {
   id?: number | string;
   username: string;
   email: string;
+  sei_username?: string | null;
   role?: "admin" | "analyst" | string;
   roles?: string[] | string;
 }
@@ -87,6 +88,7 @@ const Configuracoes = () => {
   const [form, setForm] = useState({
     username: "",
     email: "",
+    sei_username: "",
     password: "",
     role: "analyst" as "admin" | "analyst",
   });
@@ -94,6 +96,7 @@ const Configuracoes = () => {
   const [editForm, setEditForm] = useState({
     username: "",
     email: "",
+    sei_username: "",
     password: "",
     role: "analyst" as "admin" | "analyst",
   });
@@ -121,7 +124,7 @@ const Configuracoes = () => {
       await api("/users/create", { method: "POST", body: form });
       toast.success("Usuário criado");
       setOpen(false);
-      setForm({ username: "", email: "", password: "", role: "analyst" });
+      setForm({ username: "", email: "", sei_username: "", password: "", role: "analyst" });
       load();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Erro ao criar usuário");
@@ -138,6 +141,7 @@ const Configuracoes = () => {
     setEditForm({
       username: user.username || "",
       email: user.email || "",
+      sei_username: "",
       password: "",
       role: (userRole === "admin" ? "admin" : "analyst") as "admin" | "analyst",
     });
@@ -232,13 +236,27 @@ const Configuracoes = () => {
                     <Input
                       id="u-email"
                       type="email"
-                      placeholder="ex: joao@empresa.com"
+                      placeholder="ex: email@exemplo.com"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                       required
                       className="input-field"
                     />
                   </div>
+                </div>
+
+                {/* Usuário do SEI */}
+                <div className="space-y-2">
+                  <Label htmlFor="u-sei-user" className="font-medium text-sm">
+                    Usuário no SEI
+                  </Label>
+                  <Input
+                    id="u-sei-user"
+                    placeholder="ex: nome.sobrenome"
+                    value={form.sei_username}
+                    onChange={(e) => setForm({ ...form, sei_username: e.target.value })}
+                    className="input-field"
+                  />
                 </div>
                 
                 {/* Senha */}
@@ -315,6 +333,7 @@ const Configuracoes = () => {
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground bg-secondary/50">
                 <th className="px-5 py-3 font-medium">Usuário</th>
                 <th className="px-5 py-3 font-medium">E-mail</th>
+                <th className="px-5 py-3 font-medium">Usuário SEI</th>
                 <th className="px-5 py-3 font-medium">Perfil</th>
                 <th className="px-5 py-3 font-medium">Ações</th>
               </tr>
@@ -324,6 +343,9 @@ const Configuracoes = () => {
                 <tr key={u.id ?? u.username} className="border-t border-border">
                   <td className="px-5 py-3 font-medium">{u.username}</td>
                   <td className="px-5 py-3 text-muted-foreground">{u.email}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
+                    {u.sei_username || "—"}
+                  </td>
                   <td className="px-5 py-3">
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-accent text-accent-foreground text-xs font-semibold">
                       {perfilLabel(u.roles ?? u.role ?? [])}
@@ -390,6 +412,20 @@ const Configuracoes = () => {
                   value={editForm.email}
                   onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                   required
+                  className="input-field"
+                />
+              </div>
+
+              {/* Usuário do SEI */}
+              <div className="space-y-2">
+                <Label htmlFor="edit-sei-user" className="font-medium text-sm">
+                  Usuário no SEI
+                </Label>
+                <Input
+                  id="edit-sei-user"
+                  placeholder="ex: nome.sobrenome"
+                  value={editForm.sei_username}
+                  onChange={(e) => setEditForm({ ...editForm, sei_username: e.target.value })}
                   className="input-field"
                 />
               </div>

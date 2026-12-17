@@ -3,6 +3,7 @@ import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { ProcessoSEI } from "@/types/sei";
 import { Remetente } from "@/types/remetente";
 import { findMatchingRemetente } from "@/components/shared/Badges";
+import { cn } from "@/lib/utils";
 
 export type SortDirection = "asc" | "desc" | null;
 
@@ -162,10 +163,13 @@ export const SortableHeader = ({
   return (
     <th
       onClick={() => onSort(field)}
-      className={`px-5 py-3 font-medium select-none cursor-pointer hover:bg-secondary/80 transition-colors group ${className}`}
+      className={cn(
+        "px-5 py-3 font-medium select-none cursor-pointer hover:bg-secondary/80 transition-colors group text-center",
+        className
+      )}
       title={`Clique para ordenar por ${typeof children === "string" ? children : field}`}
     >
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 justify-center w-full">
         <span>{children}</span>
         <span className="text-muted-foreground transition-colors group-hover:text-foreground">
           {direction === "asc" ? (

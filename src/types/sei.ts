@@ -37,7 +37,7 @@ export interface ProcessoSEI {
   complexidade_justificativa?: string;  //Explicação técnica gerada pela IA sobre a complexidade
   alerta_ocr?: boolean;                 //Indica se o OCR falhou ou gerou texto insuficiente (por ter imagens ou texto ilegível)
   iaConfidence: number;                 //Nível de confiança da IA (valor decimal de 0 a 1)
-  analista?: string;                    //Nome do revisor humano (opcional, nulo se estiver na IA)
+  analista?: string | null;             //Nome do revisor humano (opcional, nulo se estiver na IA)
   dataRevisao?: string;                 //Quando a revisão humana aconteceu (opcional)
   dataPreAnalise: string;               //Data que foi pré-analisado pela IA
   iaSugestao: string;                   //O texto sugerida pela IA
@@ -73,4 +73,17 @@ export interface DashboardMetrics {
   processosVencidos?: number;     //Processos que já estouraram o prazo
   rename_ultima_atualizacao?: string | null;
   rename_ultima_atualizacao_iso?: string | null;
+}
+
+export interface SituacaoUsuario {
+  id: number;
+  username: string;
+  email: string;
+  total_tasks: number;
+  pendentes: number;
+  concluidos: number;
+}
+
+export interface DashboardMetricsApiResponse extends Partial<DashboardMetrics> {
+  situacao_usuarios?: SituacaoUsuario[];
 }

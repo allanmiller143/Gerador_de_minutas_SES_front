@@ -6,7 +6,7 @@ import { PriorityBadge, StatusBadge, OriginBadge, RemetenteBadge, ComplexityBadg
 import { MultiSelectRemetenteFilter, filterProcessosByRemetentes } from "@/components/shared/MultiSelectRemetenteFilter";
 import { SortableHeader, sortProcessos, SortConfig } from "@/components/shared/SortableHeader";
 import { TablePagination } from "@/components/shared/TablePagination";
-import { Bot, UserCheck, Send, FileStack, ArrowRight, Eye, Sparkles, FileUp, Loader2, Clock, Info, BarChart3, Pencil, CheckCircle2, RotateCcw } from "lucide-react";
+import { Bot, UserCheck, Send, FileStack, ArrowRight, Eye, Sparkles, FileUp, Loader2, Clock, Info, BarChart3, Pencil, CheckCircle2, RotateCcw, Users  } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -89,7 +89,7 @@ const AssuntoCell = ({ texto }: { texto: string }) => {
 };
 
 const Dashboard = () => {
-  const { data, metrics, isLoading } = useDashboard();
+  const { data, metrics, situacaoUsuarios, isLoading } = useDashboard();
   const { remetentes } = useRemetentes();
   const [filterPre, setFilterPre] = useState<string[]>([]);
   const [filterEmRevisao, setFilterEmRevisao] = useState<string[]>([]);
@@ -593,6 +593,48 @@ const Dashboard = () => {
           onItemsPerPageChange={setPageSizeRevisados}
           pageSizeOptions={[10, 25, 50]}
         />
+      </section>
+
+      {/* Situação atual por analista */}
+      <section className="bg-card border border-border rounded-xl shadow-card mb-6 overflow-hidden">
+        <header className="px-5 py-3 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-accent/40">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary shrink-0" />
+            <h2 className="font-semibold text-foreground">Distribuição de processos por usuário</h2>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            Situação atual de processos atribuídos entre os analistas
+          </span>
+        </header>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground bg-secondary/50">
+                <th className="px-5 py-3 font-medium">Usuário</th>
+                <th className="px-5 py-3 font-medium text-center">Quantidade de Processos</th>
+                <th className="px-5 py-3 font-medium text-center">Processos Pendentes</th>
+                <th className="px-5 py-3 font-medium text-center">Processos Concluídos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {situacaoUsuarios.map((u) => (
+                <tr key={u.id} className="border-t border-border hover:bg-secondary/40 transition-colors">
+                  <td className="px-5 py-3 font-medium">{u.username}</td>
+                  <td className="px-5 py-3 text-center font-semibold">{u.total_tasks}</td>
+                  <td className="px-5 py-3 text-center font-semibold">{u.pendentes}</td>
+                  <td className="px-5 py-3 text-center font-semibold">{u.concluidos}</td>
+                </tr>
+              ))}
+              {situacaoUsuarios.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-5 py-6 text-center text-muted-foreground">
+                    Nenhum analista ativo cadastrado no sistema.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <UploadDraftModal

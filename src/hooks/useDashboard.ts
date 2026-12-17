@@ -2,20 +2,18 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProcessos } from "./useProcessos";
 import { fetchDashboardMetricsFromAPI } from "@/lib/api";
-import { DashboardMetrics } from "../types/sei";
+import type { DashboardMetrics, SituacaoUsuario } from "../types/sei";
 import { isFailedStatus, isProcessoReadyForView } from "@/lib/processStatus";
 
 export const useDashboard = () => {
   const { data, isLoading, error } = useProcessos();
 
-  // Busca a data/hora da RENAME no endpoint /processos/dashboard/metrics
   const { data: backendMetrics } = useQuery({
     queryKey: ["dashboard-metrics"],
     queryFn: fetchDashboardMetricsFromAPI,
     refetchInterval: 60000,
   });
 
-  // Calcula as métricas em tempo de execução com base na lista mesclada global
   const metrics = useMemo<DashboardMetrics | null>(() => {
     if (!data) return null;
 
@@ -32,9 +30,30 @@ export const useDashboard = () => {
     };
   }, [data, backendMetrics]);
 
+  const situacaoUsuarios = useMemo<SituacaoUsuario[]>(() => {
+    const baseUsuarios = backendMetrics?.situacao_usuarios ?? [];
+    if (!data) return baseUsuarios;
+
+    return baseUsuarios
+      .map((u) => {
+        const doUsuario = data.filter((p) => p.analista === u.username);
+        const concluidos = doUsuario.filter((p) => p.status === "Concluído").length;
+        const pendentes = doUsuario.length - concluidos;
+
+        return {
+          ...u,
+          total_tasks: doUsuario.length,
+          pendentes,
+          concluidos,
+        };
+      })
+      .sort((a, b) => b.total_tasks - a.total_tasks || a.username.localeCompare(b.username));
+  }, [backendMetrics, data]);
+
   return {
     data: data || [],
     metrics,
+    situacaoUsuarios,
     isLoading,
     error,
   };

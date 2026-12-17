@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchProcessos, uploadProcessoPDF, analisarProcessoIA, reprocessarFalhasIA } from "@/lib/api";
+import { fetchProcessos, uploadProcessoPDF, analisarProcessoIA, reprocessarFalhasIA, api } from "@/lib/api";
 import { useDrafts } from "@/context/DraftsContext";
 import { ProcessoSEI } from "@/types/sei";
 import { getProcessosPollingInterval } from "@/lib/processStatus";
@@ -23,7 +23,6 @@ export const useProcessos = () => {
     return {
       ...processo,
       status: draft.status,
-      analista: draft.ownerName,
       dataRevisao: draft.status === "Concluído"
         ? new Date(draft.updatedAt).toLocaleDateString("pt-BR")
         : processo.dataRevisao,
@@ -44,6 +43,7 @@ export const useUploadProcesso = () => {
       uploadProcessoPDF(file, numero, assunto, prioridade),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["processos"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
     },
   });
 };
@@ -71,3 +71,19 @@ export const useReprocessarFalhas = () => {
     },
   });
 };
+
+export function useAtribuirProcesso() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, analista }: { id: number; analista: string | null }) =>
+      api<{ message: string; processo: any }>(`/processos/${id}/atribuir`, {
+        method: "PATCH",
+        body: { analista },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["processos"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
+    },
+  });
+}
