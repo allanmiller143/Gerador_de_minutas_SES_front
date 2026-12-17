@@ -151,7 +151,7 @@ const Dashboard = () => {
   const handleReprocessarTodasFalhas = async () => {
     try {
       const res = await reprocessarFalhasMutation.mutateAsync();
-      toast.success(res.mensagem || "Processos com falha reenviados para a fila de análise!");
+      toast.success(res.message || "Processos com falha reenviados para a fila de análise!");
     } catch (err: any) {
       toast.error(err?.response?.data?.erro || "Erro ao reprocessar falhas em lote.");
     }
@@ -263,11 +263,24 @@ const Dashboard = () => {
         </Button>
       </div>
 
-      <div data-tour="dashboard-metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div data-tour="dashboard-metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
         <MetricCard label="Pré-analisados pela IA" value={metrics.preAnalisadosIA} hint="Aguardando revisão humana" icon={Bot} tone="info" />
         <MetricCard label="Em revisão humana" value={metrics.emRevisaoHumana} hint="Revisão em andamento" tone="warning" icon={UserCheck} />
         <MetricCard label="Concluídos" value={metrics.concluidos} hint="Análises finalizadas" icon={Send} tone="success" />
         <MetricCard label="Total no sistema" value={metrics.total} hint="Todos os SEIs" icon={FileStack} tone="primary" />
+      </div>
+
+      <div className="flex justify-end mb-6">
+        <span
+          className="text-xs text-muted-foreground flex items-center gap-1.5"
+          title={metrics.rename_ultima_atualizacao_iso || undefined}
+        >
+          <Clock className="h-3.5 w-3.5" />
+          RENAME atualizada em:{" "}
+          <strong className="font-medium text-foreground">
+            {metrics.rename_ultima_atualizacao || "Aguardando sincronização"}
+          </strong>
+        </span>
       </div>
 
       {/* SEIs pré-analisados pela IA */}
