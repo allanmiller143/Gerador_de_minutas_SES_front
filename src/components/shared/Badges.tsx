@@ -2,20 +2,51 @@ import { Bot, User, AlertTriangle, Clock, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Priority, SeiStatus } from "@/data/mock";
 import { Remetente } from "@/types/remetente";
+import type { PrioridadeAutomaticaMotivo } from "@/types/sei";
 import { isPendingStatus, isProcessingStatus, isFailedStatus } from "@/lib/processStatus";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-export const PriorityBadge = ({ value }: { value: Priority }) => {
+export const PriorityBadge = ({
+  value,
+  idade,
+  reasons,
+}: {
+  value: Priority;
+  idade?: number | null;
+  reasons?: PrioridadeAutomaticaMotivo[];
+}) => {
   const map: Record<Priority, string> = {
     Máxima: "bg-priority-high-bg text-priority-high",
     Alta: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
     Média: "bg-priority-medium-bg text-priority-medium",
     Baixa: "bg-priority-low-bg text-priority-low",
   };
-  
-  return (
+
+  const badge = (
     <span className={cn("inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-xs font-semibold", map[value])}>
       {value}
     </span>
+  );
+  if (idade == null && !reasons?.length) return badge;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          aria-label={`Prioridade ${value}; detalhes disponíveis`}
+          className="inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          {badge}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72 space-y-1.5">
+        {idade != null && <p>Idade: {idade} anos</p>}
+        {reasons?.map(({ codigo, descricao }, index) => (
+          <p key={`${codigo}-${index}`}>{descricao}</p>
+        ))}
+      </TooltipContent>
+    </Tooltip>
   );
 };
 

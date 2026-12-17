@@ -1,20 +1,25 @@
-import { useMemo, useState, useEffect } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getEffectiveSei, type Priority } from "@/data/mock";
-import { useSeiDetail } from "@/services/domainData";
+import { useSeiDetail, useUpdateProcesso } from "@/services/domainData";
 import { PriorityBadge, StatusBadge, OriginBadge } from "@/components/shared/Badges";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, FileEdit, Flag, Scale, Bot, Eye, Sparkles } from "lucide-react";
 import { useDrafts } from "@/context/DraftsContext";
-import { useAuth } from "@/context/AuthContext";
-import { useProcessos } from "@/hooks/useProcessos";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { getProcessosPollingInterval, isProcessoReadyForView } from "@/lib/processStatus";
 import { ProcessoBloqueadoView } from "@/components/shared/ProcessoBloqueadoView";
 import { toast } from "sonner";
@@ -22,25 +27,25 @@ import { toast } from "sonner";
 const SeiDetail = () => {
   const { id } = useParams();
   const { data, isLoading, error } = useSeiDetail(id, {
-    refetchInterval: (query: any) => {
+    refetchInterval: (query) => {
       const s = query.state.data?.sei;
       return getProcessosPollingInterval(s ? [s] : []);
     },
   });
-  const { drafts, priorities, getEvents, changePriority } = useDrafts();
-  const { user } = useAuth();
+  const { drafts, getEvents } = useDrafts();
+  const updateProcesso = useUpdateProcesso(id);
   const base = data?.sei;
-  const sei = base ? getEffectiveSei(base, drafts, priorities) : undefined;
+  const sei = base ? getEffectiveSei(base, drafts) : undefined;
 
   const [priorityOpen, setPriorityOpen] = useState(false);
-  const [newPriority, setNewPriority] = useState<Priority>("Média");
-
-  // Sincroniza a prioridade atual assim que o processo carregar
-  useEffect(() => {
-    if (sei) {
-      setNewPriority(sei.prioridade);
-    }
-  }, [sei]);
+  const [confirmOverrideOpen, setConfirmOverrideOpen] = useState(false);
+  const [newPriority, setNewPriority] = useState<Priority | "Automática">("Automática");
+  const [manualJustification, setManualJustification] = useState("");
+  const [manualFlags, setManualFlags] = useState({
+    prioridade_oncologica: false,
+    prioridade_crianca: false,
+    prioridade_idoso: false,
+  });
 
   const draft = sei ? drafts[sei.id] : undefined;
   const events = useMemo(() => (sei ? getEvents(sei.id) : []), [sei, getEvents]);
@@ -51,7 +56,22 @@ const SeiDetail = () => {
     return <AppLayout title="Carregando SEI" subtitle="Buscando dados do backend..." />;
   }
 
-  if (error || !sei || !base) {
+  if (error) {
+    return (
+      <AppLayout title="Erro ao carregar SEI">
+        <div className="p-4 space-y-4">
+          <p role="alert" className="text-sm text-destructive">
+            Não foi possível carregar os dados do processo: {error.message}
+          </p>
+          <Button asChild variant="outline">
+            <Link to="/seis"><ArrowLeft className="h-4 w-4 mr-2" /> Voltar para a lista</Link>
+          </Button>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!sei || !base) {
     return (
       <AppLayout title="Carregando..." subtitle="Buscando detalhes do processo SEI">
         <div className="space-y-6 p-4">
@@ -107,15 +127,72 @@ const SeiDetail = () => {
   }));
   const historico = [...baseHistorico, ...dynamicHistorico];
 
-  const handleChangePriority = () => {
-    if (!user) return;
-    if (newPriority === sei.prioridade) {
+  const openPriorityEditor = () => {
+    setNewPriority(sei.prioridade_manual_override ?? "Automática");
+    setManualJustification(sei.prioridade_manual_justificativa ?? "");
+    setManualFlags({
+      prioridade_oncologica: !!sei.prioridade_oncologica,
+      prioridade_crianca: !!sei.prioridade_crianca,
+      prioridade_idoso: !!sei.prioridade_idoso,
+    });
+    setPriorityOpen(true);
+  };
+
+  const handleChangePriority = async (confirmed = false) => {
+    if (newPriority !== "Automática" && !manualJustification.trim()) {
+      toast.error("Informe uma justificativa para a substituição manual da prioridade.");
+      return;
+    }
+
+    if (
+      !confirmed &&
+      sei.prioridade === "Máxima" &&
+      sei.prioridade_manual_override == null &&
+      newPriority !== "Automática" &&
+      newPriority !== "Máxima"
+    ) {
+      setConfirmOverrideOpen(true);
+      return;
+    }
+
+    const changes: Parameters<typeof updateProcesso.mutateAsync>[0] = {};
+    if (manualFlags.prioridade_oncologica !== !!sei.prioridade_oncologica) {
+      changes.prioridade_oncologica = manualFlags.prioridade_oncologica;
+    }
+    if (manualFlags.prioridade_crianca !== !!sei.prioridade_crianca) {
+      changes.prioridade_crianca = manualFlags.prioridade_crianca;
+    }
+    if (manualFlags.prioridade_idoso !== !!sei.prioridade_idoso) {
+      changes.prioridade_idoso = manualFlags.prioridade_idoso;
+    }
+
+    const currentOverride = sei.prioridade_manual_override ?? null;
+    if (newPriority === "Automática") {
+      if (currentOverride !== null) {
+        changes.prioridade_manual_override = null;
+      }
+    } else {
+      const justification = manualJustification.trim();
+      const overrideChanged = newPriority !== currentOverride;
+      const justificationChanged = justification !== (sei.prioridade_manual_justificativa ?? "");
+      if (overrideChanged) changes.prioridade_manual_override = newPriority;
+      if (overrideChanged || justificationChanged) {
+        changes.prioridade_manual_justificativa = justification;
+      }
+    }
+
+    if (Object.keys(changes).length === 0) {
       setPriorityOpen(false);
       return;
     }
-    changePriority(sei.id, newPriority, user.name, user.email, sei.prioridade);
-    toast.success(`Prioridade alterada para ${newPriority}.`);
-    setPriorityOpen(false);
+
+    try {
+      await updateProcesso.mutateAsync(changes);
+      toast.success("Prioridade atualizada com sucesso.");
+      setPriorityOpen(false);
+    } catch (saveError) {
+      toast.error(saveError instanceof Error ? saveError.message : "Não foi possível atualizar a prioridade.");
+    }
   };
 
   return (
@@ -136,7 +213,24 @@ const SeiDetail = () => {
               <div><dt className="text-xs text-muted-foreground">Recebimento</dt><dd>{sei.dataRecebimento}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Pré-análise</dt><dd>{sei.dataPreAnalise}</dd></div>
               <div><dt className="text-xs text-muted-foreground">Revisado em</dt><dd>{sei.dataRevisao ?? "—"}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Prioridade</dt><dd><PriorityBadge value={sei.prioridade} /></dd></div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Prioridade efetiva</dt>
+                <dd className="mt-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PriorityBadge
+                      value={sei.prioridade}
+                      idade={sei.idade}
+                      reasons={sei.prioridade_automatica_motivos}
+                    />
+                  </div>
+                  {sei.prioridade_manual_override && (
+                    <p className="text-xs text-muted-foreground">
+                      Substituição manual: {sei.prioridade_manual_override}
+                      {sei.prioridade_manual_justificativa ? ` — ${sei.prioridade_manual_justificativa}` : ""}
+                    </p>
+                  )}
+                </dd>
+              </div>
               <div><dt className="text-xs text-muted-foreground">Status</dt><dd className="flex items-center gap-2"><StatusBadge value={sei.status} /><OriginBadge origin={sei.status === "Concluído" ? "humano" : "ia"} /></dd></div>
               <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Analista responsável</dt><dd>{sei.analista ?? "— (ainda não atribuído)"}</dd></div>
             </dl>
@@ -221,7 +315,7 @@ const SeiDetail = () => {
             className="w-full"
             disabled={sei.status === "Concluído"}
             title={sei.status === "Concluído" ? "Processo já analisado – prioridade bloqueada" : undefined}
-            onClick={() => { setNewPriority(sei.prioridade); setPriorityOpen(true); }}
+            onClick={openPriorityEditor}
           >
             <Flag className="h-4 w-4 mr-2" /> Alterar prioridade
           </Button>
@@ -253,23 +347,76 @@ const SeiDetail = () => {
               Defina o novo nível de prioridade para o processo <span className="font-mono">{sei.numero}</span>.
             </DialogDescription>
           </DialogHeader>
-          <RadioGroup value={newPriority} onValueChange={(v) => setNewPriority(v as Priority)} className="py-2">
-            {(["Máxima", "Alta", "Média", "Baixa"] as Priority[]).map((p) => (
+          <RadioGroup value={newPriority} onValueChange={(v) => setNewPriority(v as Priority | "Automática")} className="py-2">
+            {(["Automática", "Máxima", "Alta", "Média", "Baixa"] as const).map((p) => (
               <div key={p} className="flex items-center space-x-2 border border-border rounded-lg p-3 hover:bg-secondary/40">
                 <RadioGroupItem value={p} id={`p-${p}`} />
                 <Label htmlFor={`p-${p}`} className="flex-1 cursor-pointer flex items-center justify-between">
                   <span>{p}</span>
-                  <PriorityBadge value={p} />
+                  {p !== "Automática" && (
+                    <PriorityBadge
+                      value={p}
+                      idade={sei.idade}
+                      reasons={sei.prioridade_automatica_motivos}
+                    />
+                  )}
                 </Label>
               </div>
             ))}
           </RadioGroup>
+          {newPriority !== "Automática" && (
+            <div className="space-y-2">
+              <Label htmlFor="priority-justification">Justificativa da substituição manual</Label>
+              <Textarea
+                id="priority-justification"
+                value={manualJustification}
+                onChange={(event) => setManualJustification(event.target.value)}
+                placeholder="Informe o motivo da prioridade manual."
+                required
+              />
+            </div>
+          )}
+          <fieldset className="space-y-3">
+            <legend className="text-sm font-medium">Indicadores manuais de prioridade</legend>
+            {([
+              ["prioridade_oncologica", "Condição oncológica"],
+              ["prioridade_crianca", "Criança ou adolescente"],
+              ["prioridade_idoso", "Pessoa idosa"],
+            ] as const).map(([field, label]) => (
+              <div key={field} className="flex items-center gap-2">
+                <Checkbox
+                  id={field}
+                  checked={manualFlags[field]}
+                  onCheckedChange={(checked) => setManualFlags((current) => ({ ...current, [field]: checked === true }))}
+                />
+                <Label htmlFor={field} className="cursor-pointer">{label}</Label>
+              </div>
+            ))}
+          </fieldset>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPriorityOpen(false)}>Cancelar</Button>
-            <Button onClick={handleChangePriority}>Confirmar</Button>
+            <Button onClick={() => void handleChangePriority()} disabled={updateProcesso.isPending}>
+              {updateProcesso.isPending ? "Salvando..." : "Salvar alterações"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={confirmOverrideOpen} onOpenChange={setConfirmOverrideOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Substituir prioridade automática Máxima?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A prioridade automática retornada pelo backend é Máxima. Ao confirmar, a prioridade escolhida será aplicada como substituição manual. A justificativa informada será registrada.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleChangePriority(true)}>
+              Confirmar substituição
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 };
