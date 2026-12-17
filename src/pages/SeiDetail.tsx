@@ -5,6 +5,7 @@ import { getEffectiveSei, type Priority } from "@/data/mock";
 import { useSeiDetail } from "@/services/domainData";
 import { PriorityBadge, StatusBadge, OriginBadge } from "@/components/shared/Badges";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { ArrowLeft, FileEdit, Flag, Scale, Bot, Eye, Sparkles } from "lucide-react";
 import { useDrafts } from "@/context/DraftsContext";
 import { useAuth } from "@/context/AuthContext";
