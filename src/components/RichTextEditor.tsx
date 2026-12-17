@@ -1,7 +1,7 @@
 import { useState, useEffect, useImperativeHandle, forwardRef, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Markdown } from "tiptap-markdown";
+import { Markdown, type MarkdownStorage } from "tiptap-markdown";
 import {
   Bold,
   Italic,
@@ -28,9 +28,16 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 
+declare module "@tiptap/core" {
+  interface Storage {
+    markdown: MarkdownStorage;
+  }
+}
+
 interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
+  onFocusChange?: (focused: boolean) => void;
   readOnly?: boolean;
   placeholder?: string;
   minHeight?: string;
@@ -43,6 +50,7 @@ export interface RichTextEditorRef {
 export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>(({
   value,
   onChange,
+  onFocusChange,
   readOnly = false,
   placeholder = "Digite a minuta em Markdown...",
   minHeight = "420px",
@@ -50,6 +58,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
   const [mode, setMode] = useState<"visual" | "code">("visual");
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const contextMenuSelection = useRef<{ from: number; to: number } | null>(null);
+  useEffect(() => () => onFocusChange?.(false), [onFocusChange]);
 
   const editor = useEditor({
     extensions: [
@@ -64,6 +73,8 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
     ],
     content: value || "",
     editable: !readOnly,
+    onFocus: () => onFocusChange?.(true),
+    onBlur: () => onFocusChange?.(false),
     onUpdate: ({ editor }) => {
       const md = editor.storage.markdown?.getMarkdown() ?? editor.getText();
       onChange(md);
@@ -74,20 +85,20 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
   useEffect(() => {
     if (!editor) return;
 
-    editor.setEditable(!readOnly);
+    editor.setEditable(!readOnly, false);
 
-    if (editor.isFocused) return;
+    if (editor.isFocused && !readOnly) return;
 
     const currentMd = editor.storage.markdown?.getMarkdown() ?? editor.getText();
 
-    if ((value || "").trim() !== (currentMd || "").trim()) {
-      editor.commands.setContent(value || "");
+    if ((value || "") !== (currentMd || "")) {
+      editor.commands.setContent(value || "", { emitUpdate: false });
     }
   }, [value, editor, readOnly]);
 
   useImperativeHandle(ref, () => ({
     insertStandardText: (conteudo: string) => {
-      if (!editor) return;
+      if (!editor || readOnly) return;
       editor.chain().focus().insertContent(conteudo).run();
     },
   }));
@@ -108,7 +119,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
   };
 
   const insertStandardText = (text: string) => {
-    if (!editor) return;
+    if (!editor || readOnly) return;
 
     const selection = contextMenuSelection.current;
     const chain = editor.chain().focus();
@@ -277,6 +288,8 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={() => onFocusChange?.(true)}
+          onBlur={() => onFocusChange?.(false)}
           readOnly={readOnly}
           placeholder={placeholder}
           className="raw-markdown-editor"

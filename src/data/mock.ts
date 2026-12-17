@@ -12,10 +12,17 @@ export interface Sei {
   id: number;
   numero: string;
   assunto: string;
+  idade?: number | null;
   dataRecebimento: string;
   dataPreAnalise: string;        // quando a IA terminou a pré-análise
   dataRevisao?: string;          // quando o humano revisou
   prioridade: Priority;
+  prioridade_automatica_motivos?: Array<{ codigo: string; descricao: string }>;
+  prioridade_oncologica?: boolean;
+  prioridade_crianca?: boolean;
+  prioridade_idoso?: boolean;
+  prioridade_manual_override?: Priority | null;
+  prioridade_manual_justificativa?: string | null;
   status: SeiStatus;
   status_processamento?: string;
   tempo_analise?: number;

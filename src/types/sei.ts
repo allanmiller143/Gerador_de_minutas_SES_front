@@ -4,6 +4,11 @@ export type StatusProcesso = "Pré-análise" | "Em revisão" | "Concluído" | "F
 //Define os níveis de prioridade para a classificação dos processos.
 export type PrioridadeProcesso = "Máxima" | "Alta" | "Média" | "Baixa";
 
+export interface PrioridadeAutomaticaMotivo {
+  codigo: string;
+  descricao: string;
+}
+
 //Define os níveis de complexidade atribuídos pela IA ou redefinidos pelo analista.
 export type ComplexidadeProcesso = "FÁCIL" | "MÉDIO" | "DIFÍCIL" | "Fácil" | "Médio" | "Difícil";
 
@@ -19,19 +24,26 @@ export interface ProcessoSEI {
   status_processamento?: string;        //Status da fila de análise em background ("Processando", "Concluído", "Falhou")
   erro_processamento?: string;          //Mensagem técnica de erro caso o processamento falhe
   tempo_analise?: number;               //Tempo em segundos decorrido para concluir a análise de IA
+  idade?: number | null;
   dataRecebimento: string;              //Data de entrada no sistema
   prioridade: PrioridadeProcesso;       //Grau de urgência 
+  prioridade_automatica_motivos?: PrioridadeAutomaticaMotivo[];
+  prioridade_oncologica?: boolean;
+  prioridade_crianca?: boolean;
+  prioridade_idoso?: boolean;
+  prioridade_manual_override?: PrioridadeProcesso | null;
+  prioridade_manual_justificativa?: string | null;
   complexidade?: string;                //Grau de complexidade (FÁCIL, MÉDIO, DIFÍCIL)
   complexidade_justificativa?: string;  //Explicação técnica gerada pela IA sobre a complexidade
   alerta_ocr?: boolean;                 //Indica se o OCR falhou ou gerou texto insuficiente (por ter imagens ou texto ilegível)
   iaConfidence: number;                 //Nível de confiança da IA (valor decimal de 0 a 1)
-  analista?: string;                    //Nome do revisor humano (opcional, nulo se estiver na IA)
+  analista?: string | null;             //Nome do revisor humano (opcional, nulo se estiver na IA)
   dataRevisao?: string;                 //Quando a revisão humana aconteceu (opcional)
   dataPreAnalise: string;               //Data que foi pré-analisado pela IA
   iaSugestao: string;                   //O texto sugerida pela IA
   minuta?: string;                      //O texto da minuta persistido no banco
   arquivoPdf?: string;                  //Caminho do arquivo PDF no GCS ou local
-  jurisprudenciasSugeridas: any[];      //Lista de jurisprudências 
+  jurisprudenciasSugeridas: unknown[];  //Lista de jurisprudências
   fontes_consultadas_detalhadas?: Array<{
     texto: string;
     tipo: "processo" | "arquivo_base" | "norma_citada";
@@ -59,4 +71,19 @@ export interface DashboardMetrics {
   falhasAnalise?: number;         //Quantidade de processos que falharam na IA
   processosComPrazo?: number;     //Processos na fila que possuem prazo
   processosVencidos?: number;     //Processos que já estouraram o prazo
+  rename_ultima_atualizacao?: string | null;
+  rename_ultima_atualizacao_iso?: string | null;
+}
+
+export interface SituacaoUsuario {
+  id: number;
+  username: string;
+  email: string;
+  total_tasks: number;
+  pendentes: number;
+  concluidos: number;
+}
+
+export interface DashboardMetricsApiResponse extends Partial<DashboardMetrics> {
+  situacao_usuarios?: SituacaoUsuario[];
 }

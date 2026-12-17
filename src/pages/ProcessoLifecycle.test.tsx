@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Minutador from "./Minutador";
@@ -9,14 +9,17 @@ import Dashboard from "./Dashboard";
 import SeisList from "./SeisList";
 import { AuthProvider } from "@/context/AuthContext";
 import { DraftsProvider } from "@/context/DraftsContext";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const pendingSei = {
   id: "99",
   numero: "0009999-99.2024.8.26.0053",
   assunto: "Medicamento Pendente",
+  idade: 14,
   dataRecebimento: "20/05/2024",
   dataPreAnalise: "20/05/2024",
   prioridade: "Média",
+  prioridade_automatica_motivos: [{ codigo: "prazo", descricao: "Prazo próximo" }],
   status: "Pré-análise",
   status_processamento: "Pendente",
   iaConfidence: 0.0,
@@ -55,7 +58,9 @@ describe("Processo Lifecycle - Bloqueio de processos pendentes", () => {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <DraftsProvider>
-            <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+            <TooltipProvider delayDuration={0}>
+              <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+            </TooltipProvider>
           </DraftsProvider>
         </AuthProvider>
       </QueryClientProvider>
@@ -112,6 +117,9 @@ describe("Processo Lifecycle - Bloqueio de processos pendentes", () => {
       expect(screen.getByText(completedSei.numero)).toBeInTheDocument();
     });
 
+    fireEvent.focus(screen.getByLabelText("Prioridade Média; detalhes disponíveis"));
+    expect(await screen.findAllByText("Prazo próximo")).not.toHaveLength(0);
+
     // Para o processo pendente, deve ter o botão "Pendente" desabilitado
     const pendenteButtons = screen.getAllByRole("button", { name: /pendente/i });
     expect(pendenteButtons.length).toBeGreaterThanOrEqual(1);
@@ -141,6 +149,10 @@ describe("Processo Lifecycle - Bloqueio de processos pendentes", () => {
       expect(screen.getByText(pendingSei.numero)).toBeInTheDocument();
     });
 
+    const priority = screen.getAllByLabelText("Prioridade Média; detalhes disponíveis")[0];
+    fireEvent.focus(priority);
+    expect(await screen.findAllByText("Idade: 14 anos")).not.toHaveLength(0);
+    expect(await screen.findAllByText("Prazo próximo")).not.toHaveLength(0);
     const pendenteButton = screen.getByRole("button", { name: /pendente/i });
     expect(pendenteButton).toBeDisabled();
 

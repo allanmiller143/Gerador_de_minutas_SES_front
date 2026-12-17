@@ -241,7 +241,13 @@ const MinhasAnalises = () => {
                       </div>
                     </td>
                     <td className="px-5 py-3">{s.assunto}</td>
-                    <td className="px-5 py-3"><PriorityBadge value={s.prioridade} /></td>
+                    <td className="px-5 py-3">
+                      <PriorityBadge
+                        value={s.prioridade}
+                        idade={s.idade}
+                        reasons={s.prioridade_automatica_motivos}
+                      />
+                    </td>
                     <td className="px-5 py-3 whitespace-nowrap font-medium">
                       {s.dias_restantes !== null && s.dias_restantes !== undefined ? (
                         <span className={s.dias_restantes < 0 ? "text-red-500" : s.dias_restantes === 0 ? "text-orange-500" : "text-muted-foreground"}>

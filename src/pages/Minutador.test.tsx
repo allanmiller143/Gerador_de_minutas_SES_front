@@ -166,6 +166,10 @@ describe("Minutador", () => {
           return jsonResponse(detailPayload);
         }
 
+        if (url.endsWith("/processos/1")) {
+          return jsonResponse({ prioridade: detailPayload.sei.prioridade });
+        }
+
         return new Response("{}", { status: 404 });
       }),
     );

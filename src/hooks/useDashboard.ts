@@ -1,30 +1,17 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProcessos } from "./useProcessos";
-import { DashboardMetrics } from "../types/sei";
+import { fetchDashboardMetricsFromAPI } from "@/lib/api";
+import type { DashboardMetrics, SituacaoUsuario } from "../types/sei";
 import { isFailedStatus, isProcessoReadyForView } from "@/lib/processStatus";
-import { api } from "@/lib/api";
-
-export interface SituacaoUsuario {
-  id: number;
-  username: string;
-  email: string;
-  total_tasks: number;
-  pendentes: number;
-  concluidos: number;
-}
-
-interface DashboardMetricsApiResponse {
-  situacao_usuarios?: SituacaoUsuario[];
-}
 
 export const useDashboard = () => {
   const { data, isLoading, error } = useProcessos();
 
   const { data: backendMetrics } = useQuery({
     queryKey: ["dashboard-metrics"],
-    queryFn: () => api<DashboardMetricsApiResponse>("/processos/dashboard/metrics"),
-    staleTime: 1000 * 60 * 2,
+    queryFn: fetchDashboardMetricsFromAPI,
+    refetchInterval: 60000,
   });
 
   const metrics = useMemo<DashboardMetrics | null>(() => {
@@ -38,8 +25,10 @@ export const useDashboard = () => {
       concluidos: data.filter((s) => s.status === "Concluído").length,
       falhasAnalise: falhas,
       total: data.length,
+      rename_ultima_atualizacao: backendMetrics?.rename_ultima_atualizacao ?? null,
+      rename_ultima_atualizacao_iso: backendMetrics?.rename_ultima_atualizacao_iso ?? null,
     };
-  }, [data]);
+  }, [data, backendMetrics]);
 
   const situacaoUsuarios = useMemo<SituacaoUsuario[]>(() => {
     const baseUsuarios = backendMetrics?.situacao_usuarios ?? [];

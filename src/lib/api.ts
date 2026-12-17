@@ -1,6 +1,6 @@
 // Cliente HTTP com JWT (access + refresh) e refresh automático em 401.
 
-import { ProcessoSEI, DashboardMetrics } from "../types/sei";
+import { ProcessoSEI, DashboardMetrics, DashboardMetricsApiResponse } from "../types/sei";
 import { computeMetrics } from "../data/mock";
 
 export const API_BASE_URL =
@@ -143,6 +143,10 @@ export const fetchMetrics = async (processos: ProcessoSEI[]): Promise<DashboardM
     processosComPrazo: processos.filter((p) => p.tem_prazo_definido).length,
     processosVencidos: processos.filter((p) => p.is_vencido).length,
   };
+};
+//Busca a data/hora da última atualização da RENAME do backend
+export const fetchDashboardMetricsFromAPI = async (): Promise<DashboardMetricsApiResponse> => {
+  return await api<DashboardMetricsApiResponse>("/processos/dashboard/metrics");
 };
 
 // Faz o upload de um novo processo (PDF + dados do formulário)

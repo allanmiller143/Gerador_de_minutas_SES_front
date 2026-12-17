@@ -1,13 +1,11 @@
-import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchProcessos, uploadProcessoPDF, analisarProcessoIA, reprocessarFalhasIA, api } from "@/lib/api";
 import { useDrafts } from "@/context/DraftsContext";
-import { getEffectiveList } from "@/data/mock";
 import { ProcessoSEI } from "@/types/sei";
 import { getProcessosPollingInterval } from "@/lib/processStatus";
 
 export const useProcessos = () => {
-  const { drafts, priorities } = useDrafts();
+  const { drafts } = useDrafts();
 
   const query = useQuery({
     queryKey: ["processos"],
@@ -19,20 +17,17 @@ export const useProcessos = () => {
     },
   });
 
-  const effectiveData = useMemo(() => {
-    if (!query.data) return undefined;
-
-    const backendList = query.data as ProcessoSEI[];
-    const merged = getEffectiveList(backendList as any, drafts, priorities) as unknown as ProcessoSEI[];
-    const analistaById = new Map(
-      backendList.map((p) => [String(p.id), p.analista ?? null])
-    );
-
-    return merged.map((item) => ({
-      ...item,
-      analista: analistaById.get(String(item.id)) ?? null,
-    }));
-  }, [query.data, drafts, priorities]);
+  const effectiveData = query.data?.map((processo) => {
+    const draft = drafts[processo.id];
+    if (!draft) return processo;
+    return {
+      ...processo,
+      status: draft.status,
+      dataRevisao: draft.status === "Concluído"
+        ? new Date(draft.updatedAt).toLocaleDateString("pt-BR")
+        : processo.dataRevisao,
+    };
+  });
 
   return {
     ...query,

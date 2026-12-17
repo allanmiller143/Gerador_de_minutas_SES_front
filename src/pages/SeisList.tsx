@@ -111,8 +111,8 @@ const SeisList = () => {
     try {
       await analisarMutation.mutateAsync({ id, apenasMinuta: false });
       toast.success("Processo reenfileirado para análise com IA.");
-    } catch (err: any) {
-      toast.error(err?.message || "Erro ao reenfileirar processo para análise.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Erro ao reenfileirar processo para análise.");
     }
   };
 
@@ -120,8 +120,8 @@ const SeisList = () => {
     try {
       const res = await reprocessarFalhasMutation.mutateAsync();
       toast.success(res.message || "Processos com falha reenfileirados com sucesso.");
-    } catch (err: any) {
-      toast.error(err?.message || "Erro ao reenfileirar processos com falha.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Erro ao reenfileirar processos com falha.");
     }
   };
 
@@ -347,7 +347,11 @@ const SeisList = () => {
 
                     {/* 5. Prioridade */}
                     <td className="px-3 py-3 whitespace-nowrap text-center">
-                      <PriorityBadge value={s.prioridade} />
+                      <PriorityBadge
+                        value={s.prioridade}
+                        idade={s.idade}
+                        reasons={s.prioridade_automatica_motivos}
+                      />
                     </td>
 
                     {/* 6. Prazo */}

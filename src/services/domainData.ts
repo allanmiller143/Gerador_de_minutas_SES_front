@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Jurisprudencia, Sei } from "@/data/mock";
+import type { ProcessoSEI } from "@/types/sei";
 import { toast } from "sonner";
 
 interface SeisResponse {
@@ -139,7 +140,35 @@ export function useSeiDetail(
   return useQuery<SeiDetailResponse, Error>({
     queryKey: domainDataQueryKeys.seiDetail(id),
     enabled: !!id,
-    queryFn: async () => api<SeiDetailResponse>(`/api/seis/${id}`),
+    queryFn: async () => {
+      const [detail, processoResponse] = await Promise.all([
+        api<SeiDetailResponse>(`/api/seis/${id}`),
+        api<ProcessoSEI | { processo: ProcessoSEI }>(`/processos/${id}`),
+      ]);
+      const processo = "processo" in processoResponse
+        ? processoResponse.processo
+        : processoResponse;
+      const processFields = [
+        "prioridade",
+        "prioridade_automatica_motivos",
+        "prioridade_oncologica",
+        "prioridade_crianca",
+        "prioridade_idoso",
+        "prioridade_manual_override",
+        "prioridade_manual_justificativa",
+        "idade",
+      ] as const;
+      const processDataFields = Object.fromEntries(
+        processFields
+          .filter((field) => field in processo)
+          .map((field) => [field, processo[field]])
+      );
+
+      return {
+        ...detail,
+        sei: { ...detail.sei, ...processDataFields },
+      };
+    },
     ...options,
   });
 }
@@ -245,11 +274,25 @@ export function useCancelResumoBatchRun() {
 export function useUpdateProcesso(id?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { status?: string; prioridade?: string; foi_alterado?: boolean; minuta?: string; complexidade?: string }) =>
-      api<any>(`/processos/${id}/status`, { method: "PATCH", body }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: domainDataQueryKeys.seiDetail(id) });
-      queryClient.invalidateQueries({ queryKey: domainDataQueryKeys.seis });
+    mutationFn: async (body: {
+      status?: string;
+      prioridade?: string;
+      foi_alterado?: boolean;
+      minuta?: string;
+      complexidade?: string;
+      prioridade_oncologica?: boolean;
+      prioridade_crianca?: boolean;
+      prioridade_idoso?: boolean;
+      prioridade_manual_override?: ProcessoSEI["prioridade_manual_override"];
+      prioridade_manual_justificativa?: string;
+    }) =>
+      api<unknown>(`/processos/${id}/status`, { method: "PATCH", body }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: domainDataQueryKeys.seiDetail(id) }),
+        queryClient.invalidateQueries({ queryKey: domainDataQueryKeys.seis }),
+        queryClient.invalidateQueries({ queryKey: ["processos"] }),
+      ]);
     },
   });
 }
